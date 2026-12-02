@@ -30,9 +30,13 @@ export class AuthService {
     if (!isMatch) {
       throw new UnauthorizedException('Credenciales Invalidas');
     }
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+      throw new Error('JWT_SECRET no está configurado');
+    }
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role, name: user.name },
-      'secreto123',
+      secret,
       { expiresIn: '8h' },
     );
     return { token };

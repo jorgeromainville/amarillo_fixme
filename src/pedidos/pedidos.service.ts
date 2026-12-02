@@ -49,18 +49,44 @@ export class PedidosService {
   }
 
   async update(id: number, updatePedidoDto: UpdatePedidoDto) {
-    const pedido = await this.findOne(id);
+    return this.prisma.$transaction(async (tx) => {
+      const pedido = await tx.pedido.findUnique({ where: { id } });
+      if (!pedido) {
+        throw new NotFoundException('Pedido no encontrado');
+      }
 
-    if (updatePedidoDto.estado === 'CONFIRMADO') {
-      await this.prisma.producto.update({
-        where: { id: pedido.productoId },
-        data: { stock: { decrement: pedido.cantidad } },
+      // Solo se puede cambiar el estado de un pedido pendiente: así no se
+      // puede confirmar dos veces y descontar el stock dos veces.
+      if (pedido.estado !== 'PENDIENTE') {
+        throw new ConflictException('El pedido ya no está pendiente');
+      }
+
+      if (updatePedidoDto.estado === 'CONFIRMADO') {
+        const producto = await tx.producto.findUnique({
+          where: { id: pedido.productoId },
+        });
+        if (!producto) {
+          throw new NotFoundException('Producto no encontrado');
+        }
+        if (producto.stock < pedido.cantidad) {
+          throw new ConflictException('Stock insuficiente');
+        }
+
+        // UPDATE condicional: si otro request bajó el stock entre el SELECT y
+        // acá, no se descuenta nada y se reporta el error.
+        const resultado = await tx.producto.updateMany({
+          where: { id: pedido.productoId, stock: { gte: pedido.cantidad } },
+          data: { stock: { decrement: pedido.cantidad } },
+        });
+        if (resultado.count === 0) {
+          throw new ConflictException('Stock insuficiente');
+        }
+      }
+
+      return tx.pedido.update({
+        where: { id },
+        data: { estado: updatePedidoDto.estado },
       });
-    }
-
-    return this.prisma.pedido.update({
-      where: { id },
-      data: { estado: updatePedidoDto.estado },
     });
   }
 }

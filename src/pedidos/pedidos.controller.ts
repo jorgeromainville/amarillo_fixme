@@ -42,6 +42,8 @@ export class PedidosController {
     return this.pedidosService.create(user.id, createPedidoDto);
   }
 
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
   @Patch(':id')
   update(
     @Param('id', ParseIntPipe) id: number,

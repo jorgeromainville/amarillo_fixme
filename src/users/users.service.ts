@@ -1,7 +1,15 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
+
+const datosPublicos = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  createdAt: true,
+};
 
 @Injectable()
 export class UsersService {
@@ -20,11 +28,12 @@ export class UsersService {
         name: createUserDto.name,
         email: createUserDto.email,
         password: hashedPassword,
-        role: createUserDto.role ?? 'USER',
+        role: 'USER',
       },
+      select: datosPublicos,
     });
 
-    return this.sanitize(user);
+    return user;
   }
 
   findByEmail(email: string) {
@@ -32,11 +41,13 @@ export class UsersService {
   }
 
   async findById(id: number) {
-    return this.prisma.user.findUnique({ where: { id } });
-  }
-
-  private sanitize(user: { password: string; [key: string]: unknown }) {
-    const { password: _password, ...rest } = user;
-    return rest;
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      select: datosPublicos,
+    });
+    if (!user) {
+      throw new NotFoundException('Usuario no encontrado');
+    }
+    return user;
   }
 }

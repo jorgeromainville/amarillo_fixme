@@ -32,11 +32,7 @@ export class ProductosService {
   }
 
   async remove(id: number) {
-    try {
-      await this.findOne(id);
-      return await this.prisma.producto.delete({ where: { id } });
-    } catch {
-      return { success: true };
-    }
+    await this.findOne(id);
+    return this.prisma.producto.delete({ where: { id } });
   }
 }

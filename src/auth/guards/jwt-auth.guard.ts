@@ -16,7 +16,16 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Token no proporcionado');
     }
 
-    request.user = jwt.decode(token);
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+      throw new Error('JWT_SECRET no está configurado');
+    }
+
+    try {
+      request.user = jwt.verify(token, secret);
+    } catch {
+      throw new UnauthorizedException('Token inválido o expirado');
+    }
     return true;
   }
 
